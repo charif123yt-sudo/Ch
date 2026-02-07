@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>บันทึกค่าดร็อป Makro</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 15px; background-color: #f0f2f5; color: #333; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { color: #d32f2f; text-align: center; margin-top: 0; }
+        label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+        input { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; background-color: #d32f2f; color: white; padding: 15px; border: none; border-radius: 10px; margin-top: 15px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        button.clear-btn { background-color: #666; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 10px; overflow: hidden; }
+        th, td { border: 1px solid #eee; padding: 12px; text-align: center; font-size: 13px; }
+        th { background-color: #d32f2f; color: white; }
+        .summary { background: #fff9c4; padding: 15px; border-radius: 10px; margin-top: 10px; border-left: 5px solid #fbc02d; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>บันทึกงาน Makro (กทม.)</h2>
+    <label>เลือกวันที่:</label>
+    <input type="date" id="workDate">
+    
+    <label>ยอดสินค้า (บาท):</label>
+    <input type="number" id="amount" placeholder="กรอกยอดเงิน เช่น 5000">
+    
+    <button onclick="saveData()">เพิ่มข้อมูลและคำนวณ</button>
+</div>
+
+<div class="summary">
+    <strong>สรุปภาพรวม:</strong><br>
+    คะแนนสะสมทั้งหมด: <span id="totalScore">0</span> คะแนน<br>
+    ประมาณการรายได้: <span id="estimatedIncome">0</span> บาท
+</div>
+
+<table id="historyTable">
+    <thead>
+        <tr>
+            <th>วันที่</th>
+            <th>ยอดเงิน</th>
+            <th>คะแนน</th>
+        </tr>
+    </thead>
+    <tbody id="historyBody">
+        </tbody>
+</table>
+
+<button class="clear-btn" onclick="clearData()">ล้างข้อมูลทั้งหมด</button>
+
+<script>
+    // ฟังก์ชันคำนวณคะแนนตามตาราง
+    function getScore(amount) {
+        if (amount >= 80001) return 5;
+        if (amount >= 70001) return 4.5;
+        if (amount >= 60001) return 4;
+        if (amount >= 50001) return 3.5;
+        if (amount >= 40001) return 3;
+        if (amount >= 30001) return 2.5;
+        if (amount >= 20001) return 2;
+        if (amount >= 10001) return 1.5;
+        if (amount >= 3001) return 1;
+        if (amount >= 1000) return 0.9;
+        if (amount >= 1) return 0.3;
+        return 0;
+    }
+
+    // ฟังก์ชันคำนวณรายได้จากคะแนนรวม (กทม.)
+    function getIncome(totalScore) {
+        let score = Math.floor(totalScore);
+        const incomeMap = {
+            7:20, 8:40, 9:60, 10:85, 11:110, 12:135, 13:165, 14:195, 15:225, 16:260, 17:295,
+            18:330, 19:370, 20:410, 21:442, 22:474, 23:506, 24:538, 25:570, 26:602, 27:634, 28:666, 29:698, 30:730
+        };
+        if (score < 7) return 0;
+        if (score > 30) return 730; // สูงสุดตามตาราง
+        return incomeMap[score] || 0;
+    }
+
+    // บันทึกข้อมูลลง LocalStorage
+    function saveData() {
+        const date = document.getElementById('workDate').value;
+        const amount = parseFloat(document.getElementById('amount').value);
+        
+        if (!date || isNaN(amount)) {
+            alert("กรุณากรอกวันที่และยอดเงินให้ครบถ้วนครับ");
+            return;
+        }
+
+        const score = getScore(amount);
+        const entry = { date, amount, score };
+
+        let history = JSON.parse(localStorage.getItem('makroData')) || [];
+        history.push(entry);
+        localStorage.setItem('makroData', JSON.stringify(history));
+
+        renderData();
+        document.getElementById('amount').value = '';
+    }
+
+    // แสดงผลข้อมูล
+    function renderData() {
+        let history = JSON.parse(localStorage.getItem('makroData')) || [];
+        const body = document.getElementById('historyBody');
+        let totalScore = 0;
+        
+        body.innerHTML = '';
+        history.sort((a, b) => new Date(b.date) - new Date(a.date)); // เรียงวันที่ล่าสุดขึ้นก่อน
+
+        history.forEach(item => {
+            totalScore += item.score;
+            let row = `<tr>
+                <td>${item.date}</td>
+                <td>${item.amount.toLocaleString()}</td>
+                <td>${item.score}</td>
+            </tr>`;
+            body.innerHTML += row;
+        });
+
+        document.getElementById('totalScore').innerText = totalScore.toFixed(1);
+        document.getElementById('estimatedIncome').innerText = getIncome(totalScore).toLocaleString();
+    }
+
+    function clearData() {
+        if(confirm("คุณท้องฟ้าต้องการล้างข้อมูลที่บันทึกไว้ทั้งหมดใช่ไหมครับ?")) {
+            localStorage.removeItem('makroData');
+            renderData();
+        }
+    }
+
+    // ตั้งค่าวันที่เริ่มต้นเป็นวันนี้
+    document.getElementById('workDate').valueAsDate = new Date();
+    // โหลดข้อมูลเมื่อเปิดหน้าเว็บ
+    renderData();
+</script>
+
+</body>
+</html>
